@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brfss-fairness-ai"
+version = "1.0.0"
+description = "Educational real-data UCI #891 CDC Diabetes Health Indicators platform (253,680 BRFSS adults, 0 synthetic): ascertainment paradox, proxy traps, EU AI Act Annex III fairness, access-barrier shift & Mondrian 95% conformal."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+  {name = "Alejandro Montejo de Luna"}
+]
+dependencies = [
+  "numpy>=1.26",
+  "pydantic>=2.6",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "httpx>=0.27",
+]
+
+[project.scripts]
+brfss-ops = "brfss_fairness_ai.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

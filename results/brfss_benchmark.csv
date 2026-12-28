@@ -1,0 +1,7 @@
+model,roc_auc,pr_auc,ece,brier
+bmi_bp_rule,0.6554,0.257,0.0688,0.1187
+clean_16_irls_platt,0.8195,0.3998,0.0113,0.0995
+full_21_irls_platt,0.821,0.4025,0.0117,0.0992
+clean_16_gbt_platt,0.8257,0.4244,0.0033,0.0974
+clean_16_gbt_pava,0.8256,0.4225,0.0025,0.0975
+full_21_gbt_platt,0.8269,0.4259,0.0037,0.0973

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.tmp_pytest/
+*.egg-info/
+data/raw/
+results/warehouse.sqlite
+dist/
+build/
+.DS_Store

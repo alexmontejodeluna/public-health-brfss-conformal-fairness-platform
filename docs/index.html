@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Public Health BRFSS Conformal &amp; Fairness Studio — UCI #891</title>
+<style>
+  :root { --bg:#f1f5f9; --card:#fff; --navy:#0f172a; --slate:#475569; --blue:#2563eb; --teal:#0d9488; --amber:#d97706; --red:#dc2626; --border:#e2e8f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--navy); line-height:1.5; }
+  header { background:linear-gradient(135deg,#0f172a 0%,#0f766e 100%); color:#fff; padding:1.35rem 1.5rem 1.1rem; }
+  header h1 { margin:0 0 .35rem; font-size:1.4rem; }
+  header p { margin:0; font-size:.9rem; color:#d1fae5; }
+  .badge { display:inline-block; background:rgba(255,255,255,.16); padding:.18rem .55rem; border-radius:999px; font-size:.73rem; margin-right:.35rem; margin-top:.5rem; }
+  nav.tabs { display:flex; flex-wrap:wrap; gap:.35rem; background:#fff; border-bottom:1px solid var(--border); padding:.6rem 1rem; position:sticky; top:0; z-index:10; }
+  nav.tabs button { border:1px solid var(--border); background:#f8fafc; color:var(--navy); padding:.45rem .78rem; border-radius:.5rem; cursor:pointer; font-size:.83rem; font-weight:600; }
+  nav.tabs button.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+  main { max-width:1180px; margin:1.1rem auto 2.5rem; padding:0 1rem; }
+  section.tab { display:none; }
+  section.tab.active { display:block; }
+  .grid { display:grid; gap:.9rem; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); margin-bottom:1rem; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:.75rem; padding:1rem 1.1rem; margin-bottom:1rem; }
+  .kpi-val { font-size:1.5rem; font-weight:800; color:var(--teal); }
+  .kpi-lbl { font-size:.76rem; color:var(--slate); text-transform:uppercase; letter-spacing:.04em; }
+  .warn { background:#fef3c7; border-left:4px solid var(--amber); padding:.7rem .9rem; border-radius:.4rem; font-size:.85rem; margin:.7rem 0; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th, td { text-align:left; padding:.46rem .52rem; border-bottom:1px solid var(--border); }
+  th { background:#f8fafc; font-weight:700; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill-ok { background:#dcfce7; color:#166534; padding:.12rem .45rem; border-radius:999px; font-size:.74rem; font-weight:700; }
+  .pill-bad { background:#fee2e2; color:#991b1b; padding:.12rem .45rem; border-radius:999px; font-size:.74rem; font-weight:700; }
+  .bar-bg { background:#e2e8f0; border-radius:4px; height:10px; overflow:hidden; }
+  .bar-fill { background:var(--teal); height:10px; border-radius:4px; }
+  .sim-row { display:grid; grid-template-columns:1fr 120px; gap:.6rem; align-items:center; margin-bottom:.5rem; }
+  .btn { background:var(--teal); color:#fff; border:none; padding:.48rem .9rem; border-radius:.45rem; cursor:pointer; font-weight:600; font-size:.84rem; margin-right:.4rem; }
+  .btn.sec { background:var(--navy); }
+  footer { text-align:center; font-size:.78rem; color:var(--slate); padding:1rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Public Health BRFSS Conformal &amp; Fairness Studio (v1.0.0)</h1>
+  <p>UCI #891 CDC Diabetes Health Indicators (253,680 adultos reales, 0 sintéticos) · Paradoja de acceso, Anexo III UE y Conformal 95% · Alejandro Montejo de Luna</p>
+  <div>
+    <span class="badge">Solo educativo · NO consejo médico</span>
+    <span class="badge">253,680 adultos BRFSS</span>
+    <span class="badge">Offline · 0 CDN</span>
+    <span class="badge" id="hdr-ledger">Ledger SHA-256</span>
+  </div>
+</header>
+<nav class="tabs" id="tab-nav">
+  <button class="active" data-tab="t1">1. Resumen &amp; SQL</button>
+  <button data-tab="t2">2. Benchmark &amp; Shift</button>
+  <button data-tab="t3">3. Equidad Anexo III</button>
+  <button data-tab="t4">4. Conformal &amp; Coste</button>
+  <button data-tab="t5">5. Simulador Riesgo</button>
+  <button data-tab="t6">6. Drivers &amp; Caso</button>
+  <button data-tab="t7">7. Guía 16 h &amp; Ética</button>
+</nav>
+<main>
+  <section id="t1" class="tab active">
+    <div class="warn"><strong>AVISO ESTRICTO:</strong> Estudio educativo de epidemiología y equidad algorítmica (NO diagnóstico médico, triaje clínico ni asesoramiento sanitario). Las encuestas BRFSS sufren sesgo de infradiagnóstico por acceso sanitario y los costes son ilustrativos.</div>
+    <div class="grid" id="kpis"></div>
+    <div class="card"><h3>Aserciones SQL Medallion (Bronze → Silver → Gold)</h3><table id="tbl-sql"></table></div>
+  </section>
+  <section id="t2" class="tab">
+    <div class="card"><h3>Modelos en split agrupado por perfil (0.0% overlap)</h3><table id="tbl-models"></table><p id="cv-note" style="font-size:.85rem;color:var(--slate);margin-top:.7rem;"></p></div>
+    <div class="card"><h3>Shift por barrera de acceso (Asegurados → Sin seguro / Barrera de coste)</h3><p id="shift-note" style="font-size:.88rem;"></p></div>
+  </section>
+  <section id="t3" class="tab">
+    <div class="card"><h3>Auditoría 3 ejes EU AI Act Anexo III: Clean-16 vs Full-21 y Equal-FPR</h3><table id="tbl-fair"></table></div>
+    <div class="card"><h3>Desglose descriptivo por edad (Clean-16 GBT @ 0.20)</h3><table id="tbl-age"></table></div>
+  </section>
+  <section id="t4" class="tab">
+    <div class="card"><h3>Conformal 95% (Marginal vs Mondrian)</h3><table id="tbl-conf"></table></div>
+    <div class="card">
+      <h3>Simulador de coste ilustrativo de salud pública (NO precios reales)</h3>
+      <div class="sim-row"><label>Coste complicación no detectada (€): <strong id="lbl-fn">950</strong></label><input type="range" id="sl-fn" min="300" max="2500" step="50" value="950"></div>
+      <div class="sim-row"><label>Coste prueba HbA1c (€): <strong id="lbl-fp">18</strong></label><input type="range" id="sl-fp" min="5" max="80" step="1" value="18"></div>
+      <div class="sim-row"><label>Coste telemedicina / enfermería (€): <strong id="lbl-nr">6</strong></label><input type="range" id="sl-nr" min="2" max="30" step="1" value="6"></div>
+      <table id="tbl-eco" style="margin-top:.6rem;"></table>
+    </div>
+  </section>
+  <section id="t5" class="tab">
+    <div class="card">
+      <h3>Simulador educativo Clean-16 IRLS+Platt + Mondrian 95%</h3>
+      <p style="font-size:.84rem;color:var(--slate);">Usa los pesos reales de <code>serving_model.json</code> en local (sin enviar datos). Solo fines docentes.</p>
+      <div id="sim-sliders"></div>
+      <div class="grid" id="sim-out" style="margin-top:.8rem;"></div>
+    </div>
+  </section>
+  <section id="t6" class="tab">
+    <div class="card"><h3>Top-12 variables clínicas / estilo de vida (permutación ΔROC)</h3><div id="perm-bars"></div></div>
+    <div class="card"><h3>Caso de estudio real retenido (rescate Mondrian 95%)</h3><div id="case-box"></div><div style="margin-top:.8rem;"><button class="btn" id="btn-md">Descargar Informe MD</button><button class="btn sec" id="btn-json">Descargar metrics.json</button></div></div>
+  </section>
+  <section id="t7" class="tab">
+    <div class="card"><h3>Hoja de ruta docente (16 h)</h3>
+      <table><thead><tr><th>Sesión</th><th class="num">Horas</th><th>Contenido</th></tr></thead><tbody>
+        <tr><td>S1 · Auditoría &amp; Infradiagnóstico</td><td class="num">4 h</td><td>253,680 filas BRFSS, duplicados de perfil, contradicciones y paradoja de aseguramiento.</td></tr>
+        <tr><td>S2 · Proxies &amp; Shift de Acceso</td><td class="num">4 h</td><td>Clean-16 vs Full-21, CV 5-fold agrupado y recalibración Platt en barrera de coste.</td></tr>
+        <tr><td>S3 · Equidad Anexo III</td><td class="num">4 h</td><td>Auditoría ΔFPR en renta, educación y sexo + mitigación Equal-FPR y trade-off TPR.</td></tr>
+        <tr><td>S4 · Conformal &amp; Gobernanza</td><td class="num">4 h</td><td>Mondrian 95% + telemedicina, coste ilustrativo, ledger SHA-256 y defensa oral.</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Cita y trazabilidad</h3><p id="cite-txt" style="font-size:.85rem;"></p><p id="led-txt" style="font-size:.81rem;font-family:monospace;color:var(--slate);"></p></div>
+  </section>
+</main>
+<footer>Public Health BRFSS Conformal &amp; Fairness Platform v1.0.0 · Alejandro Montejo de Luna · MIT · Solo educativo</footer>
+<script>
+const DATA = {"metrics": {"platform": "public-health-brfss-conformal-fairness-platform", "version": "1.0.0", "author": "Alejandro Montejo de Luna", "disclaimer": "EDUCATIONAL PUBLIC-HEALTH BENCHMARK ONLY — NOT MEDICAL ADVICE OR DIAGNOSIS.", "dataset": {"source": "UCI #891 CDC Diabetes Health Indicators (BRFSS)", "source_url": "https://archive.ics.uci.edu/static/public/891/data.csv", "citation": "Centers for Disease Control and Prevention (CDC). Behavioral Risk Factor Surveillance System (BRFSS) — Diabetes Health Indicators Dataset. UCI Machine Learning Repository #891. https://doi.org/10.24432/C53919 (US Federal Public Domain / CDC). Reference: Burrows et al. (2017), MMWR 66(43).", "license_note": "US Federal Public Domain / CDC BRFSS", "raw_sha256": "9f71fda9d4ae5f4878c99b9233b6a16accfa9a17c194116a6b78100540934964", "total_raw_rows": 253680, "synthetic_rows": 0, "positive_count": 35346, "positive_rate_pct": 13.93, "n_all_features": 21, "n_clean_features": 16, "excluded_socio_cols": ["Sex", "Income", "Education", "AnyHealthcare", "NoDocbcCost"], "unique_21feat_profiles": 227908, "duplicate_profile_rows": 25772, "duplicate_profile_rate_pct": 10.16, "conflicting_profiles": 1566, "conflicting_rows": 5218, "conflicting_rate_pct": 2.06, "empirical_bayes_error_floor_pct": 0.65, "access_barrier_count": 29192, "access_barrier_rate_pct": 11.51, "ascertainment": {"insured_prevalence_pct": 14.06, "uninsured_prevalence_pct": 11.45, "insured_n": 241263, "uninsured_n": 12417, "cost_barrier_yes_pct": 17.52, "cost_barrier_no_pct": 13.6, "low_income_pct": 24.04, "mid_income_pct": 16.79, "high_income_pct": 9.33}, "split_counts": {"train_rows": 152187, "cal_rows": 50622, "test_rows": 50871, "unique_profiles_total": 227908, "profile_overlap_pairs": 0}}, "sql_assertions": [{"name": "bronze_total_253680", "value": 253680, "passed": true}, {"name": "zero_nulls_or_invalid_bmi", "value": 0, "passed": true}, {"name": "binary_target_valid", "value": 0, "passed": true}, {"name": "zero_profile_overlap_splits", "value": 0, "passed": true}, {"name": "duplicate_profiles_audited", "value": 25772, "passed": true}, {"name": "conflicting_profiles_audited", "value": 1566, "passed": true}, {"name": "ascertainment_paradox_verified", "value": 2.61, "passed": true}, {"name": "all_three_income_bands_populated", "value": 3, "passed": true}], "benchmark": {"models": {"bmi_bp_rule": {"roc_auc": 0.6554, "pr_auc": 0.257, "ece": 0.0688, "brier": 0.1187}, "clean_16_irls_platt": {"roc_auc": 0.8195, "pr_auc": 0.3998, "ece": 0.0113, "brier": 0.0995, "ece_raw": 0.0111}, "full_21_irls_platt": {"roc_auc": 0.821, "pr_auc": 0.4025, "ece": 0.0117, "brier": 0.0992, "ece_raw": 0.0118}, "clean_16_gbt_platt": {"roc_auc": 0.8257, "pr_auc": 0.4244, "ece": 0.0033, "brier": 0.0974, "ece_raw": 0.0041}, "clean_16_gbt_pava": {"roc_auc": 0.8256, "pr_auc": 0.4225, "ece": 0.0025, "brier": 0.0975, "ece_raw": 0.0041}, "full_21_gbt_platt": {"roc_auc": 0.8269, "pr_auc": 0.4259, "ece": 0.0037, "brier": 0.0973, "ece_raw": 0.0049}}, "duplicate_leak_check": {"raw_random_profile_overlap_pct": 13.6, "raw_random_irls_roc": 0.8198, "grouped_clean_irls_roc": 0.8195, "profile_grouped_overlap_pct": 0.0}, "cv_5fold_grouped": {"clean_16_irls": {"roc_mean": 0.8201, "roc_std": 0.0016, "pr_mean": 0.402, "pr_std": 0.0036}, "clean_16_gbt": {"roc_mean": 0.8254, "roc_std": 0.0019, "pr_mean": 0.4253, "pr_std": 0.0034}}, "access_barrier_shift": {"train_full_access_n": 224488, "cal_barrier_n": 2000, "test_barrier_n": 27192, "train_prevalence_pct": 13.72, "test_barrier_prevalence_pct": 15.5, "roc_auc": 0.8279, "pr_auc": 0.4425, "raw_ece": 0.0084, "local_platt_ece": 0.0074, "ece_reduction_pct": 11.54, "raw_mean_pred": 0.1569, "local_platt_mean_pred": 0.1567}, "conformal_95_marginal": {"alpha": 0.05, "target_coverage_pct": 95.0, "mondrian": false, "empty_set_policy": "ESCALATE_TO_NURSE_PRESCREEN", "q0": 0.7845, "q1": 0.7845, "overall_coverage_pct": 95.07, "coverage_y0_pct": 100.0, "coverage_y1_pct": 64.64, "hitl_nurse_pct": 24.59, "empty_set_pct": 0.0}, "conformal_95_mondrian": {"alpha": 0.05, "target_coverage_pct": 95.0, "mondrian": true, "empty_set_policy": "ESCALATE_TO_NURSE_PRESCREEN", "q0": 0.397, "q1": 0.9528, "overall_coverage_pct": 95.08, "coverage_y0_pct": 95.02, "coverage_y1_pct": 95.42, "hitl_nurse_pct": 53.49, "empty_set_pct": 0.0}}, "fairness": {"note": "Auditoría educativa EU AI Act Anexo III (NO asesoramiento médico). Threshold global de referencia = 0.20.", "threshold": 0.2, "axes": {"income_band": {"clean_16_irls_global": {"groups": [{"group": "High (7-8)", "n": 26859, "prevalence_pct": 9.43, "selection_pct": 14.99, "fpr_pct": 11.1, "tpr_pct": 52.35}, {"group": "Low (1-3)", "n": 7566, "prevalence_pct": 23.8, "selection_pct": 46.66, "fpr_pct": 37.12, "tpr_pct": 77.18}, {"group": "Mid (4-6)", "n": 16446, "prevalence_pct": 16.76, "selection_pct": 31.75, "fpr_pct": 24.59, "tpr_pct": 67.27}], "delta_fpr_pp": 26.02, "delta_tpr_pp": 24.83, "verdict": "FAIL"}, "full_21_irls_global": {"groups": [{"group": "High (7-8)", "n": 26859, "prevalence_pct": 9.43, "selection_pct": 13.72, "fpr_pct": 9.97, "tpr_pct": 49.74}, {"group": "Low (1-3)", "n": 7566, "prevalence_pct": 23.8, "selection_pct": 50.28, "fpr_pct": 40.66, "tpr_pct": 81.07}, {"group": "Mid (4-6)", "n": 16446, "prevalence_pct": 16.76, "selection_pct": 31.98, "fpr_pct": 24.85, "tpr_pct": 67.42}], "delta_fpr_pp": 30.69, "delta_tpr_pp": 31.33, "verdict": "FAIL"}, "clean_16_gbt_global": {"groups": [{"group": "High (7-8)", "n": 26859, "prevalence_pct": 9.43, "selection_pct": 16.85, "fpr_pct": 12.68, "tpr_pct": 56.85}, {"group": "Low (1-3)", "n": 7566, "prevalence_pct": 23.8, "selection_pct": 47.38, "fpr_pct": 37.43, "tpr_pct": 79.23}, {"group": "Mid (4-6)", "n": 16446, "prevalence_pct": 16.76, "selection_pct": 33.43, "fpr_pct": 25.97, "tpr_pct": 70.5}], "delta_fpr_pp": 24.75, "delta_tpr_pp": 22.38, "verdict": "FAIL"}, "full_21_gbt_global": {"groups": [{"group": "High (7-8)", "n": 26859, "prevalence_pct": 9.43, "selection_pct": 15.53, "fpr_pct": 11.58, "tpr_pct": 53.49}, {"group": "Low (1-3)", "n": 7566, "prevalence_pct": 23.8, "selection_pct": 50.11, "fpr_pct": 40.33, "tpr_pct": 81.4}, {"group": "Mid (4-6)", "n": 16446, "prevalence_pct": 16.76, "selection_pct": 33.56, "fpr_pct": 26.05, "tpr_pct": 70.9}], "delta_fpr_pp": 28.75, "delta_tpr_pp": 27.91, "verdict": "FAIL"}, "clean_16_gbt_equal_fpr": {"target_fpr_pct": 19.65, "groups": [{"group": "High (7-8)", "n": 26859, "group_threshold": 0.1436, "fpr_pct": 20.0, "tpr_pct": 68.85}, {"group": "Low (1-3)", "n": 7566, "group_threshold": 0.318, "fpr_pct": 20.38, "tpr_pct": 57.63}, {"group": "Mid (4-6)", "n": 16446, "group_threshold": 0.2381, "fpr_pct": 20.09, "tpr_pct": 61.76}], "delta_fpr_pp": 0.38, "delta_tpr_pp": 11.22, "verdict": "PASS"}}, "education_band": {"clean_16_irls_global": {"groups": [{"group": "College (5-6)", "n": 35675, "prevalence_pct": 11.71, "selection_pct": 20.06, "fpr_pct": 14.69, "tpr_pct": 60.55}, {"group": "NoHS-HS (1-4)", "n": 15196, "prevalence_pct": 19.17, "selection_pct": 36.98, "fpr_pct": 29.13, "tpr_pct": 70.07}], "delta_fpr_pp": 14.44, "delta_tpr_pp": 9.52, "verdict": "FAIL"}, "full_21_irls_global": {"groups": [{"group": "College (5-6)", "n": 35675, "prevalence_pct": 11.71, "selection_pct": 19.29, "fpr_pct": 13.99, "tpr_pct": 59.25}, {"group": "NoHS-HS (1-4)", "n": 15196, "prevalence_pct": 19.17, "selection_pct": 38.63, "fpr_pct": 30.67, "tpr_pct": 72.19}], "delta_fpr_pp": 16.68, "delta_tpr_pp": 12.94, "verdict": "FAIL"}, "clean_16_gbt_global": {"groups": [{"group": "College (5-6)", "n": 35675, "prevalence_pct": 11.71, "selection_pct": 21.65, "fpr_pct": 16.05, "tpr_pct": 63.92}, {"group": "NoHS-HS (1-4)", "n": 15196, "prevalence_pct": 19.17, "selection_pct": 38.71, "fpr_pct": 30.47, "tpr_pct": 73.46}], "delta_fpr_pp": 14.42, "delta_tpr_pp": 9.54, "verdict": "FAIL"}, "full_21_gbt_global": {"groups": [{"group": "College (5-6)", "n": 35675, "prevalence_pct": 11.71, "selection_pct": 20.93, "fpr_pct": 15.41, "tpr_pct": 62.58}, {"group": "NoHS-HS (1-4)", "n": 15196, "prevalence_pct": 19.17, "selection_pct": 39.59, "fpr_pct": 31.38, "tpr_pct": 74.18}], "delta_fpr_pp": 15.97, "delta_tpr_pp": 11.6, "verdict": "FAIL"}, "clean_16_gbt_equal_fpr": {"target_fpr_pct": 19.65, "groups": [{"group": "College (5-6)", "n": 35675, "group_threshold": 0.1667, "fpr_pct": 20.24, "tpr_pct": 70.58}, {"group": "NoHS-HS (1-4)", "n": 15196, "group_threshold": 0.2731, "fpr_pct": 19.93, "tpr_pct": 58.26}], "delta_fpr_pp": 0.31, "delta_tpr_pp": 12.32, "verdict": "PASS"}}, "sex": {"clean_16_irls_global": {"groups": [{"group": "Female", "n": 28366, "prevalence_pct": 12.97, "selection_pct": 25.01, "fpr_pct": 18.91, "tpr_pct": 65.96}, {"group": "Male", "n": 22505, "prevalence_pct": 15.16, "selection_pct": 25.24, "fpr_pct": 18.53, "tpr_pct": 62.84}], "delta_fpr_pp": 0.38, "delta_tpr_pp": 3.12, "verdict": "PASS"}, "full_21_irls_global": {"groups": [{"group": "Female", "n": 28366, "prevalence_pct": 12.97, "selection_pct": 23.26, "fpr_pct": 17.3, "tpr_pct": 63.27}, {"group": "Male", "n": 22505, "prevalence_pct": 15.16, "selection_pct": 27.34, "fpr_pct": 20.44, "tpr_pct": 65.97}], "delta_fpr_pp": 3.14, "delta_tpr_pp": 2.7, "verdict": "PASS"}, "clean_16_gbt_global": {"groups": [{"group": "Female", "n": 28366, "prevalence_pct": 12.97, "selection_pct": 26.1, "fpr_pct": 19.69, "tpr_pct": 69.11}, {"group": "Male", "n": 22505, "prevalence_pct": 15.16, "selection_pct": 27.57, "fpr_pct": 20.62, "tpr_pct": 66.47}], "delta_fpr_pp": 0.93, "delta_tpr_pp": 2.64, "verdict": "PASS"}, "full_21_gbt_global": {"groups": [{"group": "Female", "n": 28366, "prevalence_pct": 12.97, "selection_pct": 24.7, "fpr_pct": 18.43, "tpr_pct": 66.83}, {"group": "Male", "n": 22505, "prevalence_pct": 15.16, "selection_pct": 28.78, "fpr_pct": 21.78, "tpr_pct": 67.91}], "delta_fpr_pp": 3.35, "delta_tpr_pp": 1.08, "verdict": "PASS"}, "clean_16_gbt_equal_fpr": {"target_fpr_pct": 19.65, "groups": [{"group": "Female", "n": 28366, "group_threshold": 0.1954, "fpr_pct": 20.33, "tpr_pct": 69.85}, {"group": "Male", "n": 22505, "group_threshold": 0.2046, "fpr_pct": 19.97, "tpr_pct": 65.53}], "delta_fpr_pp": 0.36, "delta_tpr_pp": 4.32, "verdict": "PASS"}}}, "age_band_descriptive": {"groups": [{"group": "18-44", "n": 10637, "prevalence_pct": 4.13, "selection_pct": 4.0, "fpr_pct": 2.99, "tpr_pct": 27.56}, {"group": "45-64", "n": 22249, "prevalence_pct": 13.14, "selection_pct": 23.83, "fpr_pct": 17.66, "tpr_pct": 64.63}, {"group": "65+", "n": 17985, "prevalence_pct": 20.73, "selection_pct": 43.81, "fpr_pct": 35.63, "tpr_pct": 75.11}], "delta_fpr_pp": 32.64, "delta_tpr_pp": 47.55, "verdict": "FAIL"}}, "economics": {"disclaimer": "Tarifas ilustrativas de simulación de salud pública (€950 complicación no detectada, €18 prueba HbA1c, €6 pre-cribado enfermería/telemedicina conformal); NO son costes sanitarios reales. Mondrian+HITL asume resolución precisa de los conjuntos ambiguos {0,1} en el pre-cribado.", "assumptions": {"test_adults": 50871, "test_positives": 7090, "missed_diab_eur": 950.0, "hba1c_test_eur": 18.0, "nurse_prescreen_eur": 6.0, "bayes_p_star": 0.01895}, "policies": {"screen_none": {"policy": "screen_none", "hba1c_tests": 0, "nurse_prescreens": 0, "missed_fn": 7090, "recall_pct": 0.0, "total_cost_eur": 6735500.0, "cost_per_1k_eur": 132403.53}, "screen_all": {"policy": "screen_all", "hba1c_tests": 50871, "nurse_prescreens": 0, "missed_fn": 0, "recall_pct": 100.0, "total_cost_eur": 915678.0, "cost_per_1k_eur": 18000.0}, "bmi_bp_rule": {"policy": "bmi_bp_rule", "hba1c_tests": 10051, "nurse_prescreens": 0, "missed_fn": 3802, "recall_pct": 46.38, "total_cost_eur": 3792818.0, "cost_per_1k_eur": 74557.57}, "gbt_050": {"policy": "gbt_050", "hba1c_tests": 1945, "nurse_prescreens": 0, "missed_fn": 5993, "recall_pct": 15.47, "total_cost_eur": 5728360.0, "cost_per_1k_eur": 112605.61}, "irls_bayes_pstar": {"policy": "irls_bayes_pstar", "hba1c_tests": 44043, "nurse_prescreens": 0, "missed_fn": 40, "recall_pct": 99.44, "total_cost_eur": 830774.0, "cost_per_1k_eur": 16330.99}, "gbt_bayes_pstar": {"policy": "gbt_bayes_pstar", "hba1c_tests": 40279, "nurse_prescreens": 0, "missed_fn": 76, "recall_pct": 98.93, "total_cost_eur": 797222.0, "cost_per_1k_eur": 15671.44}, "gbt_mondrian95_hitl": {"policy": "gbt_mondrian95_hitl", "hba1c_tests": 4323, "nurse_prescreens": 27209, "missed_fn": 325, "recall_pct": 95.42, "total_cost_eur": 549818.0, "cost_per_1k_eur": 10808.08}}}, "explainability": {"base_roc": 0.8257, "permutation_ranking": [{"feature": "GenHlth", "roc_drop": 0.06541}, {"feature": "BMI", "roc_drop": 0.0403}, {"feature": "Age", "roc_drop": 0.03123}, {"feature": "HighBP", "roc_drop": 0.02002}, {"feature": "HighChol", "roc_drop": 0.01082}, {"feature": "HvyAlcoholConsump", "roc_drop": 0.00362}, {"feature": "HeartDiseaseorAttack", "roc_drop": 0.00217}, {"feature": "DiffWalk", "roc_drop": 0.00114}, {"feature": "MentHlth", "roc_drop": 0.00046}, {"feature": "Stroke", "roc_drop": 0.00041}, {"feature": "Smoker", "roc_drop": 8e-05}, {"feature": "Veggies", "roc_drop": 7e-05}], "case_study": {"respondent_id": "BRF-053703", "income_band": "Mid (4-6)", "edu_band": "NoHS-HS (1-4)", "sex_label": "Male", "age_band": "65+", "access_barrier": 0, "true_diabetes_binary": 1, "gbt_prob": 0.3001, "irls_prob": 0.3387, "naive_050_decision": "No_Diabetes", "mondrian_95_set": ["No_Diabetes", "Diabetes"], "top_contributions": [{"feature": "Age", "value": 13.0, "log_odds_delta": 0.6387}, {"feature": "HighBP", "value": 1.0, "log_odds_delta": 0.4379}, {"feature": "HighChol", "value": 1.0, "log_odds_delta": 0.3344}, {"feature": "GenHlth", "value": 3.0, "log_odds_delta": 0.28}, {"feature": "CholCheck", "value": 1.0, "log_odds_delta": 0.0469}, {"feature": "HvyAlcoholConsump", "value": 0.0, "log_odds_delta": 0.0425}]}}, "charts": ["brfss_fairness_and_ascertainment.png", "brfss_conformal_and_shift.png", "brfss_explain_and_case.png"], "ledger": {"valid": true, "rows": 46, "head_hash": "7e43907799f6344066e068a0426743a9a4a7d173f76d447e32bf3af68cca8ce4"}}, "serving": {"platform": "public-health-brfss-conformal-fairness-platform", "version": "1.0.0", "clean_features": ["HighBP", "HighChol", "CholCheck", "BMI", "Smoker", "Stroke", "HeartDiseaseorAttack", "PhysActivity", "Fruits", "Veggies", "HvyAlcoholConsump", "GenHlth", "MentHlth", "PhysHlth", "DiffWalk", "Age"], "clean_irls": {"mean": [0.427973, 0.42298, 0.96252, 28.38659, 0.442541, 0.040588, 0.09353, 0.756372, 0.635278, 0.811035, 0.055642, 2.509597, 3.172748, 4.243588, 0.168254, 8.027538], "std": [0.494785, 0.494032, 0.189935, 6.643092, 0.496688, 0.197334, 0.291173, 0.429271, 0.481352, 0.391481, 0.229229, 1.066715, 7.405273, 8.721363, 0.374091, 3.056377], "weights": [-2.411756, 0.378738, 0.286281, 0.23788, 0.399821, 0.010316, 0.029888, 0.07073, -0.017247, -0.048776, -0.028598, -0.174986, 0.609114, -0.02868, -0.066989, 0.05151, 0.392575], "platt_a": 0.991889, "platt_b": -0.003814}, "mondrian_95": {"q0": 0.397014, "q1": 0.952813}}};
+const M = DATA.metrics, S = DATA.serving, DS = M.dataset, B = M.benchmark;
+document.querySelectorAll('#tab-nav button').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('#tab-nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active'); document.getElementById(btn.dataset.tab).classList.add('active');
+}));
+document.getElementById('hdr-ledger').textContent = `Ledger SHA-256: ${M.ledger.rows} (${M.ledger.valid ? 'OK' : 'FAIL'})`;
+document.getElementById('kpis').innerHTML = [
+  [DS.total_raw_rows.toLocaleString('es-ES'), 'Adultos reales BRFSS'],
+  [`${DS.duplicate_profile_rate_pct}%`, `Perfiles duplicados (${DS.conflicting_profiles} conflictos)`],
+  [`${B.models.clean_16_gbt_platt.roc_auc}`, 'ROC Clean-16 GBT+Platt'],
+  [`${B.conformal_95_mondrian.coverage_y1_pct}%`, 'Cobertura y=1 Mondrian 95%'],
+].map(([v,l]) => `<div class="card" style="margin:0;"><div class="kpi-val">${v}</div><div class="kpi-lbl">${l}</div></div>`).join('');
+document.getElementById('tbl-sql').innerHTML = '<thead><tr><th>Aserción SQL</th><th class="num">Valor</th><th>Estado</th></tr></thead><tbody>' +
+  M.sql_assertions.map(a => `<tr><td><code>${a.name}</code></td><td class="num">${a.value}</td><td><span class="${a.passed?'pill-ok':'pill-bad'}">${a.passed?'PASS':'FAIL'}</span></td></tr>`).join('') + '</tbody>';
+document.getElementById('tbl-models').innerHTML = '<thead><tr><th>Modelo</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">ECE</th><th class="num">Brier</th></tr></thead><tbody>' +
+  Object.entries(B.models).map(([k,v]) => `<tr><td><code>${k}</code></td><td class="num">${v.roc_auc}</td><td class="num">${v.pr_auc}</td><td class="num">${v.ece}</td><td class="num">${v.brier}</td></tr>`).join('') + '</tbody>';
+const cv = B.cv_5fold_grouped;
+document.getElementById('cv-note').textContent = `5-Fold CV agrupado por perfil: Clean-16 IRLS ROC ${cv.clean_16_irls.roc_mean} ± ${cv.clean_16_irls.roc_std} · Clean-16 GBT ROC ${cv.clean_16_gbt.roc_mean} ± ${cv.clean_16_gbt.roc_std}.`;
+const sh = B.access_barrier_shift;
+document.getElementById('shift-note').textContent = `Entrenado en n=${sh.train_full_access_n.toLocaleString('es-ES')} sin barrera (${sh.train_prevalence_pct}%) → test barrera n=${sh.test_barrier_n.toLocaleString('es-ES')} (${sh.test_barrier_prevalence_pct}%): ROC ${sh.roc_auc}, ECE bruto ${sh.raw_ece} → Platt local ${sh.local_platt_ece} (−${sh.ece_reduction_pct}%).`;
+document.getElementById('tbl-fair').innerHTML = '<thead><tr><th>Eje</th><th class="num">Clean-16 IRLS ΔFPR</th><th class="num">Full-21 IRLS ΔFPR</th><th class="num">Clean-16 GBT ΔFPR</th><th class="num">Equal-FPR ΔFPR</th><th>Veredicto</th></tr></thead><tbody>' +
+  Object.entries(M.fairness.axes).map(([k,ax]) => `<tr><td><code>${k}</code></td><td class="num">${ax.clean_16_irls_global.delta_fpr_pp} pp</td><td class="num">${ax.full_21_irls_global.delta_fpr_pp} pp</td><td class="num">${ax.clean_16_gbt_global.delta_fpr_pp} pp</td><td class="num"><strong>${ax.clean_16_gbt_equal_fpr.delta_fpr_pp} pp</strong></td><td><span class="${ax.clean_16_gbt_equal_fpr.verdict==='PASS'?'pill-ok':'pill-bad'}">${ax.clean_16_gbt_equal_fpr.verdict}</span></td></tr>`).join('') + '</tbody>';
+document.getElementById('tbl-age').innerHTML = '<thead><tr><th>Edad</th><th class="num">n</th><th class="num">Prevalencia</th><th class="num">FPR</th><th class="num">TPR</th></tr></thead><tbody>' +
+  M.fairness.age_band_descriptive.groups.map(r => `<tr><td>${r.group}</td><td class="num">${r.n.toLocaleString('es-ES')}</td><td class="num">${r.prevalence_pct}%</td><td class="num">${r.fpr_pct}%</td><td class="num">${r.tpr_pct}%</td></tr>`).join('') + '</tbody>';
+const mm = B.conformal_95_marginal, mo = B.conformal_95_mondrian;
+document.getElementById('tbl-conf').innerHTML = '<thead><tr><th>Método</th><th class="num">Cob. y=0</th><th class="num">Cob. y=1</th><th class="num">HITL</th><th class="num">Vacíos</th></tr></thead><tbody>' +
+  `<tr><td>Marginal 95%</td><td class="num">${mm.coverage_y0_pct}%</td><td class="num">${mm.coverage_y1_pct}%</td><td class="num">${mm.hitl_nurse_pct}%</td><td class="num">${mm.empty_set_pct}%</td></tr>` +
+  `<tr><td><strong>Mondrian 95%</strong></td><td class="num">${mo.coverage_y0_pct}%</td><td class="num"><strong>${mo.coverage_y1_pct}%</strong></td><td class="num">${mo.hitl_nurse_pct}%</td><td class="num">${mo.empty_set_pct}%</td></tr></tbody>`;
+const pols = M.economics.policies, nTe = M.economics.assumptions.test_adults;
+function renderEco() {
+  const cFn=+document.getElementById('sl-fn').value, cFp=+document.getElementById('sl-fp').value, cNr=+document.getElementById('sl-nr').value;
+  document.getElementById('lbl-fn').textContent=cFn; document.getElementById('lbl-fp').textContent=cFp; document.getElementById('lbl-nr').textContent=cNr;
+  document.getElementById('tbl-eco').innerHTML='<thead><tr><th>Política</th><th class="num">HbA1c</th><th class="num">Telemed.</th><th class="num">FN</th><th class="num">Recall</th><th class="num">€/1k</th></tr></thead><tbody>'+
+    Object.values(pols).map(p=>{const c=(p.missed_fn*cFn+p.hba1c_tests*cFp+p.nurse_prescreens*cNr)*1000/nTe;return `<tr><td><code>${p.policy}</code></td><td class="num">${p.hba1c_tests}</td><td class="num">${p.nurse_prescreens}</td><td class="num">${p.missed_fn}</td><td class="num">${p.recall_pct}%</td><td class="num"><strong>€${c.toLocaleString('es-ES',{maximumFractionDigits:0})}</strong></td></tr>`;}).join('')+'</tbody>';
+}
+['sl-fn','sl-fp','sl-nr'].forEach(id=>document.getElementById(id).addEventListener('input',renderEco)); renderEco();
+const fIdx = Object.fromEntries(S.clean_features.map((n,i)=>[n,i]));
+const simDefs = [['BMI',18,50,1,28],['Age',1,13,1,8],['GenHlth',1,5,1,3],['HighBP',0,1,1,0],['HighChol',0,1,1,0],['DiffWalk',0,1,1,0]];
+const sDiv = document.getElementById('sim-sliders');
+simDefs.forEach(([n,lo,hi,st,dv])=>{sDiv.innerHTML+=`<div class="sim-row"><label>${n}: <strong id="sv-${n}">${dv}</strong></label><input type="range" class="ssl" data-name="${n}" min="${lo}" max="${hi}" step="${st}" value="${dv}"></div>`;});
+function runSim() {
+  const x = S.clean_irls.mean.slice();
+  document.querySelectorAll('.ssl').forEach(el=>{x[fIdx[el.dataset.name]]=+el.value; document.getElementById('sv-'+el.dataset.name).textContent=el.value;});
+  let z = S.clean_irls.weights[0];
+  for (let i=0;i<x.length;i++) z += ((x[i]-S.clean_irls.mean[i])/S.clean_irls.std[i])*S.clean_irls.weights[i+1];
+  const pr = 1/(1+Math.exp(-Math.max(-35,Math.min(35,z))));
+  const lg = Math.log(Math.min(1-1e-6,Math.max(1e-6,pr))/(1-Math.min(1-1e-6,Math.max(1e-6,pr))));
+  const pc = 1/(1+Math.exp(-(S.clean_irls.platt_a*lg+S.clean_irls.platt_b)));
+  const in0 = pc<=S.mondrian_95.q0, in1 = (1-pc)<=S.mondrian_95.q1;
+  const act = (in0&&in1)?'PRE-CRIBADO TELEMEDICINA':(!in0&&in1?'PRIORIZAR HbA1c':'BAJO RIESGO (<77%→NO)');
+  document.getElementById('sim-out').innerHTML = [
+    [`${(pc*100).toFixed(1)}%`,'Probabilidad educativa IRLS+Platt'],
+    [`[${in0?'0':''}${in0&&in1?', ':''}${in1?'1':''}]`,'Conjunto Mondrian 95%'],
+    [act,'Acción simulada'],
+  ].map(([v,l])=>`<div class="card" style="margin:0;background:#f8fafc;"><div class="kpi-val" style="font-size:1.1rem;">${v}</div><div class="kpi-lbl">${l}</div></div>`).join('');
+}
+document.querySelectorAll('.ssl').forEach(el=>el.addEventListener('input',runSim)); runSim();
+const mx = Math.max(...M.explainability.permutation_ranking.map(d=>d.roc_drop),0.001);
+document.getElementById('perm-bars').innerHTML = M.explainability.permutation_ranking.map(d=>`<div style="margin-bottom:.4rem;"><div style="display:flex;justify-content:space-between;font-size:.82rem;"><span><code>${d.feature}</code></span><strong>ΔROC ${d.roc_drop.toFixed(4)}</strong></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.max(2,d.roc_drop/mx*100)}%;"></div></div></div>`).join('');
+const cs = M.explainability.case_study;
+document.getElementById('case-box').innerHTML = `<p><strong>${cs.respondent_id}</strong> · Edad <code>${cs.age_band}</code> · ${cs.sex_label} · Renta ${cs.income_band} · Educación ${cs.edu_band} · <strong>y=${cs.true_diabetes_binary}</strong></p><p>P(y=1) GBT: <strong>${cs.gbt_prob}</strong> (0.50: <code>${cs.naive_050_decision}</code>) → <strong>Mondrian 95%: <code>${JSON.stringify(cs.mondrian_95_set)}</code></strong></p>`;
+const dl=(n,c,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click();};
+document.getElementById('btn-json').addEventListener('click',()=>dl('brfss_metrics.json',JSON.stringify(M,null,2),'application/json'));
+document.getElementById('btn-md').addEventListener('click',()=>dl('brfss_audit.md',`# BRFSS Public Health Audit v1.0.0\n- Autor: ${M.author}\n- Adultos: ${DS.total_raw_rows} (0 sintéticos)\n- Clean-16 GBT ROC: ${B.models.clean_16_gbt_platt.roc_auc}\n- Mondrian 95% y=1: ${mo.coverage_y1_pct}%\n- Caso: ${cs.respondent_id} -> ${JSON.stringify(cs.mondrian_95_set)}\n`,'text/markdown'));
+document.getElementById('cite-txt').textContent = DS.citation;
+document.getElementById('led-txt').textContent = `raw_sha256=${DS.raw_sha256} | rows=${M.ledger.rows} | valid=${M.ledger.valid} | head=${M.ledger.head_hash}`;
+</script>
+</body>
+</html>
